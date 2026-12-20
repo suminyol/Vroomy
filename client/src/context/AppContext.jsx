@@ -6,6 +6,16 @@ import { useNavigate } from "react-router-dom";
 
 axios.defaults.baseURL=import.meta.env.VITE_BASE_URL;
 
+// The API now answers errors with real status codes (400/401/403/404/409).
+// Hand those responses back as normal results so pages keep showing data.message
+// instead of axios's generic "Request failed with status code ..." text.
+axios.interceptors.response.use(
+    (response) => response,
+    (error) => (error.response && error.response.data && typeof error.response.data === 'object')
+        ? Promise.resolve(error.response)
+        : Promise.reject(error)
+)
+
 export const AppContext=createContext();
 
 
@@ -31,6 +41,10 @@ export const AppProvider=({children})=>{
                 setIsOwner(data.user.role==='owner')
             }
             else{
+                // token is invalid or expired: forget it
+                localStorage.removeItem('token')
+                setToken(null)
+                axios.defaults.headers.common['Authorization']=''
                 navigate('/')
             }
         } catch (error) {
