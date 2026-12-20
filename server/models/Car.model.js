@@ -15,6 +15,8 @@ const carSchema = new mongoose.Schema({
     location:{type:String, required:true},
     description:{type:String, required:true},
     isAvailable:{type:Boolean, default:true},
+    // short-lived lock so two booking requests for the same car can't both pass the availability check
+    bookingLockUntil:{type:Date, select:false},
 },{timestamps:true})
 
 const Car = mongoose.model("Car", carSchema)

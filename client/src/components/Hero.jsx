@@ -44,7 +44,7 @@ function Hero() {
                           </div>
                            <div className='flex flex-col items-start gap-2'> 
                             <label htmlFor="return-date">Return Date</label>
-                            <input value={returnDate} onChange={e=>setReturnDate(e.target.value)} type="date" id='return-date'  className='text-sm text-gray-500' required/>
+                            <input value={returnDate} onChange={e=>setReturnDate(e.target.value)} type="date" min={pickupDate || new Date().toISOString().split('T')[0]} id='return-date'  className='text-sm text-gray-500' required/>
                           </div>
                            <motion.button whileHover={{scale:1.05}} whileTap={{scale:0.95}} 
                             className='flex items-center  justify-center gap-1 px-9 py-3

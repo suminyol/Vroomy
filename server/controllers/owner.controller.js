@@ -4,6 +4,8 @@ import Booking from "../models/Booking.model.js";
 import Car from "../models/Car.model.js";
 import User from "../models/User.model.js";
 import fs from "fs"
+import mongoose from "mongoose";
+import { fail } from "../utils/http.js";
 
 // Role change
 export const changeRoleToOwner = async(req,res)=>{
@@ -13,7 +15,7 @@ export const changeRoleToOwner = async(req,res)=>{
         res.json({success:true,message:"Now you can list cars"})
     } catch (error) {
         console.log(error.message);
-         res.json({success:false,message:error.message})
+         fail(res, 500, error.message)
     }
 }
 
@@ -22,10 +24,12 @@ export const changeRoleToOwner = async(req,res)=>{
 export const addCar = async (req,res)=>{
     try {
         const {_id}=req.user;
+        if(req.user.role !== 'owner') return fail(res, 403, "Only owners can list cars");
         let car = JSON.parse(req.body.carData)
         //console.log("Received car data:", car);
 
         const imageFile=req.file;
+        if(!imageFile) return fail(res, 400, "No image uploaded");
         const fileBuffer=fs.readFileSync(imageFile.path)
         const response = await imagekit.upload({
             file:fileBuffer,
@@ -49,7 +53,7 @@ export const addCar = async (req,res)=>{
 
     } catch (error) {
         console.log(error.message);
-        res.json({success:false,message:error.message})
+        fail(res, 500, error.message)
     }
 
 }
@@ -63,8 +67,8 @@ export const getOwnerCars = async (req,res) =>{
         const cars = await Car.find({owner: _id})
         res.json({success: true, cars})
     } catch (error) {
-        console.log(error.message); b 
-        res.json({success: false, message: error.message}) 
+        console.log(error.message);
+        fail(res, 500, error.message) 
     }
 }
 
@@ -75,11 +79,17 @@ export const toggleCarAvailability = async (req,res) => {
     try {
         const {_id} = req.user;
         const {carId} = req.body
+        if(!mongoose.isValidObjectId(carId)){
+            return fail(res, 400, "Invalid car id")
+        }
         const car = await Car.findById(carId )
-         
+        if(!car || !car.owner){
+            return fail(res, 404, "Car not found")
+        }
+
         //Checking if car belongs to User
         if(car.owner.toString() !== _id.toString()){
-            return res.json({success: false, message: "Unauthorized"});
+            return fail(res, 403, "Unauthorized");
         }
 
         car.isAvailable = !car.isAvailable;
@@ -88,7 +98,7 @@ export const toggleCarAvailability = async (req,res) => {
         res.json({success: true, message:"Availability Toggled"})
     } catch (error) {
         console.log(error.message);
-        res.json({success: false, message: error.message})
+        fail(res, 500, error.message)
     }
 }
 
@@ -99,21 +109,27 @@ export const deleteCar = async (req,res) => {
     try {
         const {_id} = req.user;
         const {carId} = req.body
+        if(!mongoose.isValidObjectId(carId)){
+            return fail(res, 400, "Invalid car id")
+        }
         const car = await Car.findById(carId )
-         
+        if(!car || !car.owner){
+            return fail(res, 404, "Car not found")
+        }
+
         //Checking if car belongs to User
         if(car.owner.toString() !== _id.toString()){
-            return res.json({success: false, message: "Unauthorized"});
+            return fail(res, 403, "Unauthorized");
         }
 
         car.owner = null;
-        car.isAvaliable = false;
+        car.isAvailable = false;
         await car.save()
 
         res.json({success: true, message:"Car Removed"})
     } catch (error) {
         console.log(error.message);
-        res.json({success: false, message: error.message})
+        fail(res, 500, error.message)
     }
 }
 
@@ -123,7 +139,7 @@ export const getDashboardData = async (req,res) => {
     try {
         const{_id,role}=req.user;
         if(role!='owner'){
-            return res.json({success:false,message:"Unauthorized"})
+            return fail(res, 403, "Unauthorized")
         }
         const cars=await Car.find({owner:_id});
         const bookings = await Booking.find({owner:_id}).populate('car').sort({createdAt:-1});
@@ -146,7 +162,7 @@ export const getDashboardData = async (req,res) => {
 
     } catch (error) {
         console.log(error.message);
-        res.json({success: false, message: error.message})
+        fail(res, 500, error.message)
     }
 }
 
@@ -158,7 +174,7 @@ export const updateUserImage=async(req,res)=>{
         const {_id} = req.user;
         //let user = JSON.parse(req.body)
         const imageFile = req.file;
-        if(!imageFile) res.json({success:false,message:"No image uploaded"});
+        if(!imageFile) return fail(res, 400, "No image uploaded");
 
         //Upload Image to ImageKit
         const fileBuffer = fs.readFileSync(imageFile.path)
@@ -179,7 +195,6 @@ export const updateUserImage=async(req,res)=>{
                 {format: 'webp'} //convert to modern format
             ]
            });
-            console.log(path)
 
            const image = optimizedImageUrl;
 
@@ -188,6 +203,6 @@ export const updateUserImage=async(req,res)=>{
 
     } catch (error) {
         console.log(error.message);
-        res.json({success: false, message: error.message})
+        fail(res, 500, error.message)
     }
 }

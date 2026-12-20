@@ -1,22 +1,30 @@
 import jwt from "jsonwebtoken"
 import User from "../models/User.model.js";
+import { fail } from "../utils/http.js";
 
 
 export const protect = async (req,res,next)=>{
     const token=req.headers.authorization;
     if(!token){
-        return res.json({success:false,message:"not authorized"})
+        return fail(res, 401, "not authorized")
+    }
+
+    let userId
+    try {
+        // verify() checks the signature; decode() only reads the token, so a forged token would pass
+        userId = jwt.verify(token, process.env.JWT_SECRET)
+    } catch (error) {
+        return fail(res, 401, "not authorized")
     }
 
     try {
-        const userId = jwt.decode(token, process.env.JWT_SECRET)
-
-        if(!userId){
-        return res.json({sucess: false, message:"not authorized"})
+        const user = await User.findById(userId).select("-password")
+        if(!user){
+            return fail(res, 401, "not authorized")
         }
-       req.user =  await User.findById(userId).select("-password")
-       next()
+        req.user = user
     } catch (error) {
-        return res.json({success:false,message:"not authorized"})
+        return fail(res, 401, "not authorized")
     }
+    next()
 }
